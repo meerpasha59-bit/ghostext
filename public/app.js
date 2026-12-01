@@ -156,13 +156,24 @@ class GhostextClient {
     
     try {
       this.display.classList.add('loading');
-      const response = await fetch(`/api/page/${displayNum}`);
-      
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+      let page;
+      let response = await fetch(`api/page/${displayNum}`).catch(() => null);
+      if (response && response.ok) {
+        page = await response.json();
+      } else {
+        // Static hosting fallback: bundled snapshot of all pages
+        if (!this.snapshot) {
+          const r = await fetch('pages.json');
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          this.snapshot = await r.json();
+        }
+        const p = this.snapshot[String(displayNum)];
+        if (!p) throw new Error('HTTP 404');
+        page = Object.assign({}, p, {
+          cells: p.cells.map(row => row.map(c => ({ ch: c[0], fg: c[1], bg: c[2], flags: c[3] })))
+        });
       }
       
-      const page = await response.json();
       this.currentPage = displayNum;
       this.currentSubpage = page.subpage || 1;
       
